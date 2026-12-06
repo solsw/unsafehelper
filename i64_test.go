@@ -1,7 +1,7 @@
 package unsafehelper
 
 import (
-	"reflect"
+	"encoding/binary"
 	"testing"
 
 	"github.com/solsw/errorhelper"
@@ -39,76 +39,38 @@ func TestInt64Uint64(t *testing.T) {
 }
 
 func TestInt64Byte8(t *testing.T) {
-	type args struct {
-		i64 int64
-	}
-	tests := []struct {
-		name string
-		args args
-		want [8]byte
-	}{
-		{name: "1",
-			args: args{i64: 1},
-			want: [8]byte{1, 0, 0, 0, 0, 0, 0, 0},
-		},
-		{name: "256",
-			args: args{i64: 256},
-			want: [8]byte{0, 1, 0, 0, 0, 0, 0, 0},
-		},
-		{name: "65536",
-			args: args{i64: 65536},
-			want: [8]byte{0, 0, 1, 0, 0, 0, 0, 0},
-		},
-		{name: "0x1122334455667788",
-			args: args{i64: 0x1122334455667788},
-			want: [8]byte{0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := *Int64Byte8(&tt.args.i64); !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("Int64Byte8() = %v, want %v", got, tt.want)
-			}
-		})
+	for _, value := range []int64{1, 256, 65536, 0x1122334455667788, -1} {
+		var want [8]byte
+		binary.NativeEndian.PutUint64(want[:], uint64(value))
+		if got := *Int64Byte8(&value); got != want {
+			t.Errorf("Int64Byte8(%d) = % x, want % x", value, got, want)
+		}
 	}
 }
 
 func TestByte8Int64(t *testing.T) {
-	type args struct {
-		b8 [8]byte
-	}
+	// Give each byte array the alignment required by the integer view.
 	tests := []struct {
-		name string
-		args args
-		want int64
+		_    [0]int64
+		data [8]byte
 	}{
-		{name: "1",
-			args: args{b8: [8]byte{1, 0, 0, 0, 0, 0, 0, 0}},
-			want: 1,
-		},
-		{name: "256",
-			args: args{b8: [8]byte{0, 1, 0, 0, 0, 0, 0, 0}},
-			want: 256,
-		},
-		{name: "65536",
-			args: args{b8: [8]byte{0, 0, 1, 0, 0, 0, 0, 0}},
-			want: 65536,
-		},
-		{name: "0x1122334455667788",
-			args: args{b8: [8]byte{0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11}},
-			want: 0x1122334455667788,
-		},
+		{data: [8]byte{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+		{data: [8]byte{0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+		{data: [8]byte{0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00}},
+		{data: [8]byte{0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := *Byte8Int64(&tt.args.b8); !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("Byte8Int64() = %v, want %v", got, tt.want)
-			}
-		})
+	for i := range tests {
+		data := &tests[i].data
+		want := int64(binary.NativeEndian.Uint64(data[:]))
+		if got := *Byte8Int64(data); got != want {
+			t.Errorf("Byte8Int64(% x) = %d, want %d", *data, got, want)
+		}
 	}
 }
 
 func TestInt64Byte(t *testing.T) {
+	var native [8]byte
+	binary.NativeEndian.PutUint64(native[:], 0x1122334455667788)
 	type args struct {
 		i64 int64
 		i   int
@@ -135,19 +97,19 @@ func TestInt64Byte(t *testing.T) {
 		},
 		{name: "0",
 			args: args{i64: 0x1122334455667788, i: 0},
-			want: 0x88,
+			want: native[0],
 		},
 		{name: "1",
 			args: args{i64: 0x1122334455667788, i: 1},
-			want: 0x77,
+			want: native[1],
 		},
 		{name: "6",
 			args: args{i64: 0x1122334455667788, i: 6},
-			want: 0x22,
+			want: native[6],
 		},
 		{name: "7",
 			args: args{i64: 0x1122334455667788, i: 7},
-			want: 0x11,
+			want: native[7],
 		},
 	}
 	for _, tt := range tests {

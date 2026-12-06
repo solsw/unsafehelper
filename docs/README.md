@@ -1,13 +1,11 @@
 # unsafehelper
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/solsw/unsafehelper.svg)](https://pkg.go.dev/github.com/solsw/unsafehelper)
 [![GitHub](https://img.shields.io/badge/github--green?logo=github)](https://github.com/solsw/unsafehelper)
 
-Helpers for Go's [`unsafe`](https://pkg.go.dev/unsafe) package.
-
-The package centers on a single generic primitive, `Cast`, which reinterprets a
-pointer of one type as a pointer of another type of identical size. A set of
-thin, type-specific wrappers builds on `Cast` to cover the common numeric and
-byte-layout conversions.
+`unsafehelper` lets you view the same Go value through a different pointer
+type. Use `Cast` for types with compatible layouts, or a named helper to
+view an integer as signed, unsigned, or a fixed-size array of bytes.
 
 ## Installation
 
@@ -25,24 +23,29 @@ import "github.com/solsw/unsafehelper"
 func Cast[From, To any](f *From) *To
 ```
 
-`Cast` returns the `*From` pointer reinterpreted as a `*To` pointer. The two
-types must occupy the same number of bytes — `Cast` **panics** if
-`unsafe.Sizeof(From) != unsafe.Sizeof(To)`. The check happens at runtime, since
-sizes are not known to the type system.
+`Cast` checks the sizes of `From` and `To` first. A size mismatch panics,
+even when `f` is nil. For equal-sized types, nil returns nil and a non-nil
+address must satisfy the alignment of `To` or the call panics.
 
-Because `Cast` returns a pointer into the *same* memory, writing through the
-result mutates the original value:
+The caller must ensure that the types have compatible memory layouts, including
+Go pointers at the same offsets. The garbage collector uses the original
+layout and can reclaim an object whose only reference was written into a
+field it treats as ordinary data.
+
+Writing through the returned pointer updates the original value.
 
 ```go
 i := int32(-1)
 u := unsafehelper.Cast[int32, uint32](&i)
 fmt.Println(*u) // 4294967295
+*u = 7
+fmt.Println(i) // 7
 ```
 
 ## Convenience wrappers
 
-All wrappers are zero-overhead calls into `Cast` with the type parameters fixed.
-They fall into three groups.
+The signed/unsigned and byte-array helpers return pointers and accept nil.
+The indexed helpers read a byte and require a non-nil pointer.
 
 ### Signed ⇄ unsigned
 
@@ -60,6 +63,9 @@ The underlying bits are untouched.
 
 View an integer as its raw byte array, or a byte array as an integer. The bytes
 follow the platform's native memory layout (little-endian on x86/amd64).
+Converting a byte array to an integer pointer panics if the address is
+misaligned for the integer type. A byte array has byte alignment and can start
+at an odd address, for example when it follows a one-byte field in a struct.
 
 | Function | Converts |
 |----------|----------|
@@ -72,8 +78,9 @@ follow the platform's native memory layout (little-endian on x86/amd64).
 
 ### Indexed byte access
 
-Return the `i`-th byte of a value directly. Each function **panics** if `i` is
-outside the valid range for the type's width.
+Index zero reads the byte at the lowest memory address. This is the least
+significant byte on little-endian hosts and the most significant byte on
+big-endian hosts. A nil pointer or an out-of-range index panics.
 
 | Function | Value type | Valid `i` |
 |----------|-----------|-----------|
@@ -83,34 +90,23 @@ outside the valid range for the type's width.
 
 ## Examples
 
-Signed/unsigned reinterpretation:
-
-```go
-u := uint16(0xFFFF)
-i := unsafehelper.Uint16Int16(&u)
-fmt.Println(*i) // -1
-```
-
-Inspecting the byte layout of a value:
-
-```go
-v := int32(0x04030201)
-b := unsafehelper.Int32Byte4(&v)
-fmt.Printf("% x\n", *b) // 01 02 03 04   (little-endian)
-```
-
-Reading a single byte:
+### View an aligned integer as bytes
 
 ```go
 v := uint32(0x04030201)
-fmt.Printf("%#x\n", unsafehelper.Uint32Byte(&v, 0)) // 0x1
+b := unsafehelper.Uint32Byte4(&v)
+fmt.Printf("% x\n", *b) // little-endian: 01 02 03 04, big-endian: 04 03 02 01
+fmt.Println(unsafehelper.Byte4Uint32(b) == &v) // true
 ```
 
-## Notes & caveats
+### Read an integer at a byte offset
 
-- These helpers use `unsafe.Pointer` and bypass Go's type safety. Use them only
-  when you understand the memory implications.
-- Byte-array and indexed-byte results depend on the host's **endianness**; code
-  that must be portable across architectures should account for this.
-- Returned pointers alias the original value's storage; mutations are shared in
-  both directions.
+For a buffer with arbitrary alignment, use `encoding/binary`. Choose the
+order specified by the data format, or `binary.NativeEndian` for host-native
+data. This example reads a little-endian field following a one-byte header.
+
+```go
+buf := []byte{0xff, 0x01, 0x02, 0x03, 0x04}
+v := binary.LittleEndian.Uint32(buf[1:])
+fmt.Printf("%#x\n", v) // 0x4030201
+```

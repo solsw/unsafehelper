@@ -11,6 +11,7 @@ func Int64Byte8(i64 *int64) *[8]byte {
 }
 
 // Byte8Int64 casts [8]byte to [builtin.int64].
+// It panics if the array's address is misaligned for int64.
 func Byte8Int64(b8 *[8]byte) *int64 {
 	return Cast[[8]byte, int64](b8)
 }
@@ -32,6 +33,7 @@ func Uint64Byte8(u64 *uint64) *[8]byte {
 }
 
 // Byte8Uint64 casts [8]byte to [builtin.uint64].
+// It panics if the array's address is misaligned for uint64.
 func Byte8Uint64(b8 *[8]byte) *uint64 {
 	return Cast[[8]byte, uint64](b8)
 }

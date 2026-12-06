@@ -11,6 +11,7 @@ func Int32Byte4(i32 *int32) *[4]byte {
 }
 
 // Byte4Int32 casts [4]byte to [builtin.int32].
+// It panics if the array's address is misaligned for int32.
 func Byte4Int32(b4 *[4]byte) *int32 {
 	return Cast[[4]byte, int32](b4)
 }
@@ -32,6 +33,7 @@ func Uint32Byte4(u32 *uint32) *[4]byte {
 }
 
 // Byte4Uint32 casts [4]byte to [builtin.uint32].
+// It panics if the array's address is misaligned for uint32.
 func Byte4Uint32(b4 *[4]byte) *uint32 {
 	return Cast[[4]byte, uint32](b4)
 }

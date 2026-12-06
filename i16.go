@@ -11,6 +11,7 @@ func Int16Byte2(i16 *int16) *[2]byte {
 }
 
 // Byte2Int16 casts [2]byte to [builtin.int16].
+// It panics if the array's address is misaligned for int16.
 func Byte2Int16(b2 *[2]byte) *int16 {
 	return Cast[[2]byte, int16](b2)
 }
@@ -32,6 +33,7 @@ func Uint16Byte2(u16 *uint16) *[2]byte {
 }
 
 // Byte2Uint16 casts [2]byte to [builtin.uint16].
+// It panics if the array's address is misaligned for uint16.
 func Byte2Uint16(b2 *[2]byte) *uint16 {
 	return Cast[[2]byte, uint16](b2)
 }

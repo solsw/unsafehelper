@@ -6,6 +6,31 @@ import (
 	"github.com/solsw/errorhelper"
 )
 
+func TestByte4Uint32Misaligned(t *testing.T) {
+	var s struct {
+		_    uint32
+		_    byte
+		data [4]byte
+	}
+	defer func() {
+		if got := recover(); got != "unsafehelper.Cast: address is misaligned for To" {
+			t.Errorf("Byte4Uint32 panic = %v, want alignment panic", got)
+		}
+	}()
+	Byte4Uint32(&s.data)
+}
+
+func TestByte4Uint32Aligned(t *testing.T) {
+	var u uint32
+	b := Uint32Byte4(&u)
+	if got := Byte4Uint32(b); got != &u {
+		t.Errorf("Byte4Uint32 returned %p, want original address %p", got, &u)
+	}
+	if got := Byte4Uint32(nil); got != nil {
+		t.Errorf("Byte4Uint32(nil) = %p, want nil", got)
+	}
+}
+
 func TestCastSizeMismatch(t *testing.T) {
 	tests := []struct {
 		name              string
